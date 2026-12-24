@@ -28,19 +28,24 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: ./build-mac.sh
-      - name: Start the app and open the sample PDF
+      - name: Convert the sample with the app from the disk image
         run: |
-          mkdir -p "$RUNNER_TEMP/try" && cp web/src/sample.pdf "$RUNNER_TEMP/try/"
-          open -a "$PWD/out/stage/Deck Rebuilder.app" "$RUNNER_TEMP/try/sample.pdf"
+          hdiutil attach -nobrowse -mountpoint /tmp/deck out/Deck-Rebuilder-*.dmg
+          ls -l /tmp/deck; codesign --verify --strict --verbose=2 "/tmp/deck/Deck Rebuilder.app"
+          mkdir -p "$RUNNER_TEMP/try"; cp web/src/sample.pdf "$RUNNER_TEMP/try/"
+          open -a "/tmp/deck/Deck Rebuilder.app" "$RUNNER_TEMP/try/sample.pdf"
           sleep 15
-          pgrep -fl "Deck Rebuilder.app/Contents/MacOS" || { ls ~/Library/Logs/DiagnosticReports; exit 1; }
-          screencapture -x out/started.png || true
+          osascript -e 'tell application "System Events" to tell process "Deck Rebuilder" to click menu item "Convert" of menu "File" of menu bar 1'
+          for i in $(seq 60); do [ -f "$RUNNER_TEMP/try/sample.pptx" ] && break; sleep 1; done
+          screencapture -x out/converted.png || true
+          n=$(unzip -l "$RUNNER_TEMP/try/sample.pptx" | grep -c 'ppt/slides/slide[0-9]*.xml$'); echo "$n slides in the converted deck"; [ "$n" = 7 ]
+          osascript -e 'tell application "Deck Rebuilder" to quit'; sleep 2; hdiutil detach /tmp/deck || true
       - uses: actions/upload-artifact@v4
         with:
           name: Deck-Rebuilder
           path: |
             out/*.dmg
-            out/started.png
+            out/converted.png
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [test, mac]
