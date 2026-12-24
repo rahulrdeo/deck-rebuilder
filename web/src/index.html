@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: blob: 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' file: 'unsafe-inline'; img-src blob: data:; font-src blob: data:; connect-src blob: data:">
+<title>Deck Rebuilder</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="win" id="win">
+  <aside class="side" aria-label="PDFs">
+    <div class="bar" data-drag></div>
+    <h2 class="cap" id="side-h">PDFs</h2>
+    <ul class="docs" id="docs" aria-labelledby="side-h"></ul>
+    <div class="side-foot"><button class="b plain" id="add" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add PDFs</button></div>
+  </aside>
+
+  <main class="stage">
+    <header class="bar" data-drag>
+      <button class="b icon" id="back" type="button" title="Back to all slides (Esc)" aria-label="Back to all slides" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+      <div class="ttl"><h1 id="ttl">Deck Rebuilder</h1><p id="sub"></p></div>
+      <div class="tools" id="tools" hidden>
+        <div class="seg" id="nav" hidden>
+          <button type="button" id="prev" aria-label="Previous slide" title="Previous slide (←)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+          <button type="button" id="next" aria-label="Next slide" title="Next slide (→)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+        </div>
+        <button class="b toggle" id="ov" type="button" aria-pressed="true" title="Outline what becomes editable (⌘E)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5h9v9h-9z"/><path class="dotz" d="M2 2h3v3H2zM11 2h3v3h-3zM2 11h3v3H2zM11 11h3v3h-3z"/></svg>Outlines</button>
+        <label class="size" id="size-w" title="Slide size"><span class="vh">Slide size</span><input type="range" id="size" min="150" max="420" step="10"></label>
+      </div>
+    </header>
+
+    <section class="board" id="board">
+      <div class="pick" id="pick" hidden>
+        <span id="pick-n" aria-live="polite"></span>
+        <button class="link" id="all" type="button">Select all</button>
+        <button class="link" id="none" type="button">Select none</button>
+        <span class="legend" id="legend"><i class="t">Title</i><i class="x">Text</i><i class="s">Shape</i><i class="p">Picture</i><i class="b">Table</i></span>
+      </div>
+      <ol class="grid" id="grid" hidden></ol>
+
+      <div class="focus" id="focus" hidden><div class="slide-big" id="big"><canvas id="cv"></canvas><svg class="ov" id="cv-ov" preserveAspectRatio="none"></svg></div></div>
+
+      <div class="empty" id="empty">
+        <div class="well">
+          <div class="ghost" aria-hidden="true"><b></b><b></b><b></b><b></b><span class="g1"></span><span class="g2"></span><span class="g3"></span><span class="g4"></span></div>
+          <h2>Drop your PDF slides here</h2>
+          <p>They come back as a PowerPoint deck with text you can edit. Drop several to rebuild them in one go.</p>
+          <div class="row"><button class="b primary" id="choose" type="button">Choose PDFs…</button><button class="b" id="sample" type="button">Try a sample</button></div>
+        </div>
+      </div>
+
+      <form class="empty" id="lock" hidden>
+        <div class="well">
+          <h2>This PDF needs a password</h2>
+          <p id="lock-msg">Enter the password that opens it. It is used only to read the slides and is not stored.</p>
+          <div class="row"><input type="password" id="pw" aria-label="Password" autocomplete="off"><button class="b primary" type="submit">Open</button></div>
+        </div>
+      </form>
+
+      <div class="empty" id="bad" hidden><div class="well"><h2>This file couldn't be opened</h2><p id="bad-msg"></p><div class="row"><button class="b" id="bad-rm" type="button">Remove from list</button></div></div></div>
+    </section>
+    <div class="dropveil" id="veil" hidden><p>Drop to add</p></div>
+  </main>
+
+  <aside class="insp" id="insp" aria-label="Conversion settings">
+    <div class="bar" data-drag><span class="priv" title="PDFs are read and rebuilt on this Mac. The app makes no network connections.">On this Mac only</span></div>
+    <div class="insp-in">
+      <section class="grp" id="g-slide" hidden>
+        <h2 class="cap" id="sl-h">Slide</h2>
+        <label class="fld"><span>Rebuild this slide as</span>
+          <select id="sl-mode"><option value="">Same as the deck</option><option value="hybrid">Exact look</option><option value="editable">Fully editable</option><option value="image">Picture</option></select></label>
+        <label class="fld"><span>Include in the deck</span><input type="checkbox" class="sw" id="sl-inc"></label>
+        <dl class="facts" id="sl-facts"></dl>
+      </section>
+
+      <section class="grp">
+        <h2 class="cap" id="m-h">Rebuild as</h2>
+        <div class="modes" role="radiogroup" aria-labelledby="m-h">
+          <label><input type="radio" name="mode" value="hybrid"><span class="pic h" aria-hidden="true"><i class="art"></i><i class="tx a"></i><i class="tx c"></i></span><b>Exact look</b></label>
+          <label><input type="radio" name="mode" value="editable"><span class="pic e" aria-hidden="true"><i class="art"></i><i class="tx a"></i><i class="tx c"></i></span><b>Fully editable</b></label>
+          <label><input type="radio" name="mode" value="image"><span class="pic i" aria-hidden="true"><i class="art"></i><i class="tx a"></i><i class="tx c"></i></span><b>Pictures</b></label>
+        </div>
+        <p class="note" id="m-note"></p>
+      </section>
+
+      <section class="grp">
+        <h2 class="cap">Save to</h2>
+        <label class="fld"><span class="vh">Save to</span>
+          <select id="where"><option value="beside">Same folder as the PDF</option><option value="folder">Choose a folder…</option><option value="ask">Ask every time</option></select></label>
+      </section>
+
+      <details class="grp" id="opts">
+        <summary><h2 class="cap">Options</h2><span id="opts-n"></span></summary>
+        <label class="fld" title="Lines of one paragraph become a single paragraph you can retype"><span>Join wrapped lines</span><input type="checkbox" class="sw" data-o="reflow"></label>
+        <label class="fld" title="Tagged PDFs say what is a title, a list and in which order to read"><span>Use PDF structure tags</span><input type="checkbox" class="sw" data-o="useTags"></label>
+        <label class="fld" title="Grids of cells become native tables (Fully editable)"><span>Rebuild tables</span><input type="checkbox" class="sw" data-o="detectTables"></label>
+        <label class="fld" title="Logos, footers and slide numbers that repeat move to the slide master (Fully editable)"><span>Find the slide master</span><input type="checkbox" class="sw" data-o="detectMaster"></label>
+        <label class="fld" title="Labels on boxes and callouts move with their shape (Fully editable)"><span>Put labels inside shapes</span><input type="checkbox" class="sw" data-o="textInShapes"></label>
+        <label class="fld" title="Carlito becomes Calibri, Liberation Sans becomes Arial, and so on"><span>Restore Office fonts</span><input type="checkbox" class="sw" data-o="mapSubstitutes"></label>
+        <label class="fld" title="A font this Mac doesn't have becomes the closest one it does"><span>Replace missing fonts</span><input type="checkbox" class="sw" data-o="replaceMissingFonts"></label>
+        <label class="fld" title="Lines stay where they were even if a font changes. If you change the text size later, adjust the spacing too"><span>Lock line spacing</span><input type="checkbox" class="sw" data-o="exactSpacing"></label>
+        <label class="fld"><span>Picture quality</span><select id="dpi"><option value="110">110 dpi, small</option><option value="150">150 dpi</option><option value="220">220 dpi, sharp</option><option value="300">300 dpi, print</option></select></label>
+        <label class="fld"><span>Slides</span><input type="text" id="range" placeholder="All, or 1-5, 8" autocomplete="off" spellcheck="false"></label>
+        <button class="link" id="reset" type="button">Reset options</button>
+      </details>
+
+      <section class="grp" id="g-facts" hidden><h2 class="cap">About this PDF</h2><dl class="facts" id="facts"></dl></section>
+    </div>
+
+    <footer class="act" aria-live="polite">
+      <div id="run" hidden><p id="run-msg"></p><div class="prog"><i id="run-bar"></i></div><button class="b wide" id="cancel" type="button">Cancel</button></div>
+      <div id="res" hidden>
+        <p class="ok" id="res-t"></p><p class="note" id="res-n"></p>
+        <button class="b primary wide" id="res-open" type="button">Open in PowerPoint</button>
+        <div class="row2"><button class="b" id="res-show" type="button">Show in Finder</button>
+          <select class="b" id="res-more" aria-label="More exports"><option value="">More…</option><option value="report">Conversion report</option><option value="outline">Text outline (Markdown)</option><option value="images">Slide images (zip)</option></select></div>
+      </div>
+      <p class="err" id="err" hidden></p>
+      <button class="b primary wide" id="go" type="button" disabled>Convert</button>
+      <button class="b wide" id="go-all" type="button" hidden></button>
+    </footer>
+  </aside>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

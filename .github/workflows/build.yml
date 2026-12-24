@@ -1,0 +1,58 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gir1.2-webkit2-4.1 python3-gi python3-gi-cairo xvfb fonts-dejavu-core fonts-noto-cjk fonts-liberation
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q reportlab pikepdf pillow
+      - run: cd web && npm ci && node build.mjs
+      - run: /tmp/v/bin/python tests/make_pdfs.py
+      - run: tests/run.sh tests/test_app.py
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: ./build-mac.sh
+      - name: Start the app and open the sample PDF
+        run: |
+          mkdir -p "$RUNNER_TEMP/try" && cp web/src/sample.pdf "$RUNNER_TEMP/try/"
+          open -a "$PWD/out/stage/Deck Rebuilder.app" "$RUNNER_TEMP/try/sample.pdf"
+          sleep 15
+          pgrep -fl "Deck Rebuilder.app/Contents/MacOS" || { ls ~/Library/Logs/DiagnosticReports; exit 1; }
+          screencapture -x out/started.png || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Deck-Rebuilder
+          path: |
+            out/*.dmg
+            out/started.png
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, mac]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: Deck-Rebuilder }
+      - run: |
+          shasum -a 256 *.dmg > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" *.dmg SHA256SUMS.txt --title "Deck Rebuilder ${GITHUB_REF_NAME#v}" --generate-notes

@@ -1,0 +1,9 @@
+node_modules/
+web/dist/
+web/src/fallbacks.txt
+native/obj/
+out/
+tests/corpus/
+tests/out/
+__pycache__/
+.DS_Store

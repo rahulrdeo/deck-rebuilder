@@ -1,0 +1,15 @@
+{
+  "name": "deck-rebuilder",
+  "version": "2.0.3",
+  "private": true,
+  "description": "Rebuilds PDF slides as editable PowerPoint decks",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "pdfjs-dist": "6.4.299"
+  }
+}
